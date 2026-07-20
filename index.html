@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Creative Maker — пакетная сборка креативов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  :root{
+    --ink:#3f4756;        /* слейт из логотипа GULLIVER */
+    --ink-soft:#6b7280;
+    --lime:#8DC63F;       /* плашка NEW */
+    --lime-dark:#6fa32c;
+    --paper:#fafafa;
+    --card:#ffffff;
+    --line:#e6e8ec;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Manrope',system-ui,sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    font-size:15px;
+    line-height:1.5;
+  }
+  .app{
+    max-width:1180px;margin:0 auto;padding:28px 24px 64px;
+  }
+  header.top{
+    display:flex;align-items:baseline;gap:14px;margin-bottom:28px;flex-wrap:wrap;
+  }
+  .logo{
+    font-weight:800;letter-spacing:.32em;font-size:20px;text-transform:uppercase;
+  }
+  .logo .dot{color:var(--lime)}
+  .tagline{color:var(--ink-soft);font-size:14px}
+
+  .grid{
+    display:grid;grid-template-columns:400px 1fr;gap:22px;align-items:start;
+  }
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;
+  }
+  .card + .card{margin-top:18px}
+  .card h2{
+    font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;
+    color:var(--ink-soft);margin-bottom:14px;display:flex;align-items:center;gap:8px;
+  }
+  .step-num{
+    display:inline-flex;width:22px;height:22px;border-radius:50%;
+    background:var(--ink);color:#fff;align-items:center;justify-content:center;
+    font-size:11px;font-weight:700;letter-spacing:0;
+  }
+  .step-done .step-num{background:var(--lime)}
+
+  .drop{
+    border:2px dashed var(--line);border-radius:10px;padding:22px 16px;text-align:center;
+    cursor:pointer;transition:border-color .15s,background .15s;color:var(--ink-soft);
+    font-size:14px;
+  }
+  .drop:hover,.drop.over{border-color:var(--lime);background:#f4faec;color:var(--ink)}
+  .drop strong{color:var(--ink)}
+  .drop .hint{font-size:12.5px;margin-top:4px}
+
+  .btn{
+    font-family:inherit;font-size:14.5px;font-weight:700;border:none;cursor:pointer;
+    border-radius:10px;padding:11px 18px;transition:filter .15s,opacity .15s;
+  }
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:var(--lime);color:#fff}
+  .btn-primary:hover:not(:disabled){filter:brightness(.94)}
+  .btn-ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+  .btn-ghost:hover:not(:disabled){border-color:var(--ink)}
+  .btn-big{width:100%;padding:14px;font-size:16px}
+
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-bottom:4px}
+  .field input[type=number],.field input[type=text],.field select{
+    width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;
+    font-family:inherit;font-size:14px;color:var(--ink);background:#fff;
+  }
+  .field input:focus,.field select:focus{outline:2px solid var(--lime);outline-offset:1px;border-color:transparent}
+  .cols-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cols-4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+
+  .seg{
+    display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;
+  }
+  .seg button{
+    flex:1;padding:9px 6px;border:none;background:#fff;font-family:inherit;
+    font-size:13.5px;font-weight:600;color:var(--ink-soft);cursor:pointer;
+  }
+  .seg button.active{background:var(--ink);color:#fff}
+
+  .status-line{
+    font-size:13.5px;color:var(--ink-soft);margin-top:8px;min-height:20px;
+  }
+  .status-line.ok{color:var(--lime-dark);font-weight:600}
+
+  .preview-wrap{position:sticky;top:20px}
+  .preview-box{
+    background:
+      repeating-conic-gradient(#f0f0f2 0 25%, #fff 0 50%) 0 0/24px 24px;
+    border:1px solid var(--line);border-radius:var(--radius);padding:14px;
+    display:flex;justify-content:center;
+  }
+  #previewCanvas{
+    max-width:100%;height:auto;max-height:70vh;
+    box-shadow:0 6px 24px rgba(63,71,86,.14);border-radius:4px;
+  }
+  .preview-nav{
+    display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:10px;
+  }
+  .preview-nav span{font-size:13px;color:var(--ink-soft)}
+
+  progress{
+    width:100%;height:10px;border-radius:6px;appearance:none;margin-top:10px;
+  }
+  progress::-webkit-progress-bar{background:var(--line);border-radius:6px}
+  progress::-webkit-progress-value{background:var(--lime);border-radius:6px}
+
+  .log{
+    font-size:12.5px;color:var(--ink-soft);max-height:140px;overflow-y:auto;
+    margin-top:10px;line-height:1.7;
+  }
+  .log b{color:var(--ink)}
+  .warn{
+    background:#fff8e6;border:1px solid #f0dfa8;border-radius:8px;
+    padding:10px 12px;font-size:13px;margin-top:10px;color:#7a6215;
+  }
+  .footer-note{margin-top:34px;font-size:12.5px;color:var(--ink-soft);text-align:center}
+  input[type=file]{display:none}
+  input[type=color]{width:100%;height:38px;border:1.5px solid var(--line);border-radius:8px;padding:2px;background:#fff;cursor:pointer}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo">Creative<span class="dot">·</span>Maker</div>
+    <div class="tagline">Пакетная сборка креативов по PNG-шаблону. Всё считается в браузере — фото не загружаются в интернет.</div>
+  </header>
+
+  <div class="grid">
+    <div><!-- левая колонка: шаги -->
+
+      <div class="card" id="cardTemplate">
+        <h2><span class="step-num">1</span> Шаблон</h2>
+        <div class="drop" id="dropTemplate" tabindex="0" role="button" aria-label="Выбрать PNG-шаблон">
+          <strong>Выберите PNG-шаблон</strong> или перетащите сюда
+          <div class="hint">PNG с прозрачной зоной под фото. Размер шаблона задаёт размер креатива.</div>
+        </div>
+        <input type="file" id="fileTemplate" accept="image/png">
+        <div class="status-line" id="statusTemplate"></div>
+      </div>
+
+      <div class="card" id="cardSource">
+        <h2><span class="step-num">2</span> Исходники</h2>
+        <div class="row">
+          <button class="btn btn-ghost" id="btnPickSource" style="flex:1">Выбрать папку с артикулами</button>
+        </div>
+        <input type="file" id="fileSource" webkitdirectory multiple>
+        <div class="status-line" id="statusSource"></div>
+        <div class="hint" style="font-size:12.5px;color:var(--ink-soft);margin-top:6px">
+          Внутри выбранной папки — подпапки артикулов с фото (JPG/PNG/WebP). Если фото лежат прямо в папке — она считается одним артикулом.
+        </div>
+      </div>
+
+      <div class="card" id="cardSettings">
+        <h2><span class="step-num">3</span> Настройки</h2>
+
+        <div class="field">
+          <label>Режим размещения фото</label>
+          <div class="seg" id="segMode">
+            <button data-mode="cover" class="active">Cover — на весь кадр</button>
+            <button data-mode="fit">Fit — целиком в зоне</button>
+          </div>
+        </div>
+
+        <div id="fitSettings" style="display:none">
+          <div class="field">
+            <label>Свободная зона (отступы от краёв, px шаблона)</label>
+            <div class="cols-4">
+              <input type="number" id="safeL" value="40" min="0" title="Слева">
+              <input type="number" id="safeT" value="150" min="0" title="Сверху">
+              <input type="number" id="safeR" value="40" min="0" title="Справа">
+              <input type="number" id="safeB" value="190" min="0" title="Снизу">
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;font-size:11px;color:var(--ink-soft);text-align:center;margin-top:2px">
+              <span>слева</span><span>сверху</span><span>справа</span><span>снизу</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Цвет подложки</label>
+            <input type="color" id="bgColor" value="#ffffff">
+          </div>
+        </div>
+
+        <div class="cols-2">
+          <div class="field">
+            <label>Формат результата</label>
+            <select id="outFormat">
+              <option value="png">PNG</option>
+              <option value="jpeg">JPG (качество 92)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Папка результатов внутри артикула</label>
+            <input type="text" id="outSubdir" value="creatives">
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="cardRun">
+        <h2><span class="step-num">4</span> Запуск</h2>
+        <button class="btn btn-primary btn-big" id="btnRun" disabled>Создать креативы</button>
+        <progress id="prog" value="0" max="100" style="display:none"></progress>
+        <div class="status-line" id="statusRun"></div>
+        <div class="log" id="log"></div>
+        <div class="warn" id="zipNote" style="display:none">
+          Ваш браузер не поддерживает прямую запись в папки — результат будет скачан одним ZIP-архивом. Для записи прямо в папки артикулов откройте приложение в Chrome или Edge.
+        </div>
+      </div>
+
+    </div>
+
+    <div class="preview-wrap"><!-- правая колонка: превью -->
+      <div class="card">
+        <h2>Предпросмотр</h2>
+        <div class="preview-box">
+          <canvas id="previewCanvas" width="1080" height="1350"></canvas>
+        </div>
+        <div class="preview-nav">
+          <button class="btn btn-ghost" id="prevBtn" disabled>‹ Пред.</button>
+          <span id="previewLabel">Загрузите шаблон и фото</span>
+          <button class="btn btn-ghost" id="nextBtn" disabled>След. ›</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">Обработка происходит локально в вашем браузере. Файлы никуда не отправляются.</div>
+</div>
+
+<script>
+'use strict';
+
+// ---------- состояние ----------
+const state = {
+  template: null,          // Image
+  templateName: '',
+  sourceDirHandle: null,   // FileSystemDirectoryHandle (Chrome/Edge)
+  articles: [],            // [{name, files:[{name, file|handle}], dirHandle?}]
+  previewIndex: 0,
+  previewFlat: [],         // [{article, fileEntry}]
+  mode: 'cover',
+};
+
+const supportsFS = 'showDirectoryPicker' in window;
+const IMG_EXT = /\.(jpe?g|png|webp)$/i;
+
+const $ = id => document.getElementById(id);
+
+// ---------- шаблон ----------
+const dropT = $('dropTemplate');
+dropT.addEventListener('click', () => $('fileTemplate').click());
+dropT.addEventListener('keydown', e => { if (e.key==='Enter'||e.key===' ') $('fileTemplate').click(); });
+dropT.addEventListener('dragover', e => { e.preventDefault(); dropT.classList.add('over'); });
+dropT.addEventListener('dragleave', () => dropT.classList.remove('over'));
+dropT.addEventListener('drop', e => {
+  e.preventDefault(); dropT.classList.remove('over');
+  const f = [...e.dataTransfer.files].find(f => f.type === 'image/png');
+  if (f) loadTemplate(f);
+});
+$('fileTemplate').addEventListener('change', e => {
+  if (e.target.files[0]) loadTemplate(e.target.files[0]);
+});
+
+function loadTemplate(file) {
+  const img = new Image();
+  img.onload = () => {
+    state.template = img;
+    state.templateName = file.name;
+    $('statusTemplate').textContent = `${file.name} — ${img.width}×${img.height}`;
+    $('statusTemplate').classList.add('ok');
+    $('cardTemplate').classList.add('step-done');
+    // разумные отступы по умолчанию пропорционально шаблону
+    $('safeT').value = Math.round(img.height * 0.11);
+    $('safeB').value = Math.round(img.height * 0.14);
+    $('safeL').value = Math.round(img.width * 0.037);
+    $('safeR').value = Math.round(img.width * 0.037);
+    refreshRunState(); renderPreview();
+  };
+  img.onerror = () => { $('statusTemplate').textContent = 'Не удалось прочитать PNG'; };
+  img.src = URL.createObjectURL(file);
+}
+
+// ---------- исходники ----------
+$('btnPickSource').addEventListener('click', async () => {
+  if (supportsFS) {
+    try {
+      const dir = await showDirectoryPicker({ mode: 'readwrite' });
+      state.sourceDirHandle = dir;
+      await scanDirHandle(dir);
+    } catch (e) { /* отмена выбора */ }
+  } else {
+    $('fileSource').click();
+  }
+});
+
+$('fileSource').addEventListener('change', e => {
+  scanFileList([...e.target.files]);
+});
+
+async function scanDirHandle(dir) {
+  const articles = [];
+  const rootFiles = [];
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'directory') {
+      const files = [];
+      for await (const sub of entry.values()) {
+        if (sub.kind === 'file' && IMG_EXT.test(sub.name)) files.push({ name: sub.name, handle: sub });
+      }
+      if (files.length) {
+        files.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+        articles.push({ name: entry.name, files, dirHandle: entry });
+      }
+    } else if (entry.kind === 'file' && IMG_EXT.test(entry.name)) {
+      rootFiles.push({ name: entry.name, handle: entry });
+    }
+  }
+  if (!articles.length && rootFiles.length) {
+    rootFiles.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+    articles.push({ name: dir.name, files: rootFiles, dirHandle: dir });
+  }
+  finishScan(articles);
+}
+
+function scanFileList(files) {
+  // webkitdirectory: path вида "root/ART-001/photo.jpg"
+  const map = new Map();
+  for (const f of files) {
+    if (!IMG_EXT.test(f.name)) continue;
+    const parts = (f.webkitRelativePath || f.name).split('/');
+    // parts[0] — выбранная папка; артикул = parts[1] если есть подпапка
+    const article = parts.length >= 3 ? parts[1] : parts[0];
+    if (!map.has(article)) map.set(article, []);
+    map.get(article).push({ name: f.name, file: f });
+  }
+  const articles = [...map.entries()].map(([name, files]) => {
+    files.sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+    return { name, files };
+  });
+  finishScan(articles);
+}
+
+function finishScan(articles) {
+  state.articles = articles;
+  state.previewFlat = [];
+  for (const a of articles) for (const f of a.files) state.previewFlat.push({ article: a.name, entry: f });
+  state.previewIndex = 0;
+  const total = state.previewFlat.length;
+  $('statusSource').textContent = articles.length
+    ? `Артикулов: ${articles.length}, фото: ${total}`
+    : 'Фото не найдены';
+  $('statusSource').classList.toggle('ok', articles.length > 0);
+  $('cardSource').classList.toggle('step-done', articles.length > 0);
+  $('zipNote').style.display = (!supportsFS && articles.length) ? 'block' : 'none';
+  refreshRunState(); renderPreview();
+}
+
+// ---------- настройки ----------
+$('segMode').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  state.mode = btn.dataset.mode;
+  [...$('segMode').children].forEach(b => b.classList.toggle('active', b === btn));
+  $('fitSettings').style.display = state.mode === 'fit' ? 'block' : 'none';
+  renderPreview();
+});
+['safeL','safeT','safeR','safeB','bgColor'].forEach(id =>
+  $(id).addEventListener('input', renderPreview));
+
+// ---------- композитинг ----------
+async function entryToImage(entry) {
+  const file = entry.file || await entry.handle.getFile();
+  const bmp = await createImageBitmap(file);
+  return bmp;
+}
+
+function composite(ctx, photo, tpl, opts) {
+  const W = tpl.width, H = tpl.height;
+  ctx.canvas.width = W; ctx.canvas.height = H;
+  ctx.fillStyle = opts.bg; ctx.fillRect(0, 0, W, H);
+
+  if (opts.mode === 'cover') {
+    const scale = Math.max(W / photo.width, H / photo.height);
+    const w = photo.width * scale, h = photo.height * scale;
+    ctx.drawImage(photo, (W - w) / 2, (H - h) / 2, w, h);
+  } else {
+    const zx = opts.safe.l, zy = opts.safe.t;
+    const zw = W - opts.safe.l - opts.safe.r;
+    const zh = H - opts.safe.t - opts.safe.b;
+    const scale = Math.min(zw / photo.width, zh / photo.height, 1e9);
+    const w = photo.width * scale, h = photo.height * scale;
+    ctx.drawImage(photo, zx + (zw - w) / 2, zy + (zh - h) / 2, w, h);
+  }
+  ctx.drawImage(tpl, 0, 0, W, H);
+}
+
+function currentOpts() {
+  return {
+    mode: state.mode,
+    bg: $('bgColor').value,
+    safe: {
+      l: +$('safeL').value || 0, t: +$('safeT').value || 0,
+      r: +$('safeR').value || 0, b: +$('safeB').value || 0,
+    },
+  };
+}
+
+// ---------- превью ----------
+const pCanvas = $('previewCanvas');
+const pCtx = pCanvas.getContext('2d');
+
+async function renderPreview() {
+  if (!state.template) { $('previewLabel').textContent = 'Загрузите шаблон'; return; }
+  if (!state.previewFlat.length) {
+    // показать только шаблон
+    pCanvas.width = state.template.width; pCanvas.height = state.template.height;
+    pCtx.fillStyle = '#fff'; pCtx.fillRect(0,0,pCanvas.width,pCanvas.height);
+    pCtx.drawImage(state.template, 0, 0);
+    $('previewLabel').textContent = 'Шаблон (фото не выбраны)';
+    return;
+  }
+  const item = state.previewFlat[state.previewIndex];
+  try {
+    const photo = await entryToImage(item.entry);
+    composite(pCtx, photo, state.template, currentOpts());
+    photo.close && photo.close();
+    $('previewLabel').textContent = `${item.article} · ${item.entry.name} (${state.previewIndex+1}/${state.previewFlat.length})`;
+  } catch (e) {
+    $('previewLabel').textContent = 'Ошибка чтения фото';
+  }
+  $('prevBtn').disabled = state.previewIndex <= 0;
+  $('nextBtn').disabled = state.previewIndex >= state.previewFlat.length - 1;
+}
+$('prevBtn').addEventListener('click', () => { state.previewIndex--; renderPreview(); });
+$('nextBtn').addEventListener('click', () => { state.previewIndex++; renderPreview(); });
+
+// ---------- запуск ----------
+function refreshRunState() {
+  $('btnRun').disabled = !(state.template && state.articles.length);
+}
+
+$('btnRun').addEventListener('click', runBatch);
+
+async function runBatch() {
+  const tpl = state.template;
+  const opts = currentOpts();
+  const fmt = $('outFormat').value;                 // png | jpeg
+  const ext = fmt === 'png' ? 'png' : 'jpg';
+  const subdir = ($('outSubdir').value || 'creatives').trim();
+  const mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+  const quality = fmt === 'png' ? undefined : 0.92;
+
+  const total = state.previewFlat.length;
+  let done = 0;
+  const log = $('log'); log.innerHTML = '';
+  $('prog').style.display = 'block'; $('prog').value = 0;
+  $('btnRun').disabled = true;
+  $('statusRun').textContent = 'Обработка…';
+  $('statusRun').classList.remove('ok');
+
+  const off = document.createElement('canvas');
+  const ctx = off.getContext('2d');
+  const useZip = !state.sourceDirHandle;
+  const zip = useZip ? new JSZip() : null;
+
+  try {
+    for (const article of state.articles) {
+      let outDir = null;
+      if (!useZip) outDir = await article.dirHandle.getDirectoryHandle(subdir, { create: true });
+
+      let i = 0;
+      for (const entry of article.files) {
+        i++;
+        const photo = await entryToImage(entry);
+        composite(ctx, photo, tpl, opts);
+        photo.close && photo.close();
+
+        const blob = await new Promise(res => off.toBlob(res, mime, quality));
+        const outName = `${article.name}_${String(i).padStart(2, '0')}.${ext}`;
+
+        if (useZip) {
+          zip.file(`${article.name}/${subdir}/${outName}`, blob);
+        } else {
+          const fh = await outDir.getFileHandle(outName, { create: true });
+          const w = await fh.createWritable();
+          await w.write(blob); await w.close();
+        }
+        done++;
+        $('prog').value = Math.round(done / total * 100);
+      }
+      log.innerHTML += `<div><b>${article.name}</b>: ${i} шт. → ${subdir}/</div>`;
+      log.scrollTop = log.scrollHeight;
+    }
+
+    if (useZip) {
+      $('statusRun').textContent = 'Собираю ZIP…';
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'creatives.zip';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    $('statusRun').textContent = `Готово: ${done} креативов`;
+    $('statusRun').classList.add('ok');
+    $('cardRun').classList.add('step-done');
+  } catch (e) {
+    console.error(e);
+    $('statusRun').textContent = 'Ошибка: ' + (e.message || e);
+  } finally {
+    $('btnRun').disabled = false;
+  }
+}
+</script>
+</body>
+</html>
